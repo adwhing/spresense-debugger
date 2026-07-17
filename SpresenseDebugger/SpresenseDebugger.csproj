@@ -9,13 +9,17 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>SpresenseDebugger</AssemblyName>
     <RootNamespace>SpresenseDebugger</RootNamespace>
-    <ApplicationIcon />
+    <ApplicationIcon>Assets\SpresenseDebugger.ico</ApplicationIcon>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="System.IO.Ports" Version="9.0.0" />
     <PackageReference Include="System.Management" Version="9.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\SpresenseDebugger.ico" />
   </ItemGroup>
 
 </Project>

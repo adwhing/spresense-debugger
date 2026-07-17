@@ -81,6 +81,8 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 
 新Productionでは `capture_flag: 1` を送ると、サーバー側でペルソナ画像生成が自動的にトリガーされます。直近のcapture値は `GET /api/sensor/latest-capture`、画面では `Fetch Capture` で確認できます。
 
+旧バージョンで `https://personaapi.minidenden.com` が保存されている場合は、初回起動時に新Productionへ自動移行します。移行後もAPI URL候補から旧Productionを明示的に選択できます。
+
 ## Spresense 側の通信仕様
 
 ```
