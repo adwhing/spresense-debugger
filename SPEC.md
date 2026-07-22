@@ -344,6 +344,8 @@ https://spresense-api.minidenden.com/api/sensor
 
 新Productionでは `capture_flag: 1` の受信時にペルソナ画像生成を自動的にトリガーする。直近のcapture値は `GET /api/sensor/latest-capture` で取得し、画面の `Fetch Capture` から確認できる。
 
+`Capture after 3s`が有効な場合は、実機の`handshake`を受信中に`0→1`の変化を検出し、3秒後の最新センサー値へ`capture_flag: 1`を一時的に付加して1回だけPOSTする。初回値が`1`の場合は発火しない。設定オフ、切断、通信エラー、終了時は待機中の送信をキャンセルする。既定値はオフとする。
+
 ### Live Status
 
 Spresense と API の状態を短いステータスで表示する。
@@ -678,6 +680,16 @@ spresense-debugger-20260630-193000.log
 3. API Logに `200 OK` が出ることを確認する。
 4. `Fetch Capture` を押す。
 5. `GET /api/sensor/latest-capture` の値が送信したcapture値と一致することを確認する。
+
+### 握手連動Capture送信
+
+1. `Capture after 3s`をオンにする。
+2. `handshake: 0`を受信させる。
+3. `handshake: 1`へ変化させる。
+4. API LogにCapture予約が表示されることを確認する。
+5. 3秒後に`capture_flag: 1`のPOSTが1回だけ送信されることを確認する。
+6. 後続の通常送信では`capture_flag: 1`が残らないことを確認する。
+7. 3秒以内に設定をオフにした場合、POSTがキャンセルされることを確認する。
 
 ### 自動送信
 

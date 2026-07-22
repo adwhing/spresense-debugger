@@ -19,6 +19,7 @@ SPRESENSEなどのシリアルデバイスからセンサー値を受信し、�
 - Raw Serial Log、パース件数、エラー件数をリアルタイム表示
 - Pressure、GSR、脈拍、加速度、温度などを見やすく表示
 - 受信した値を任意の互換APIへ単発または自動送信
+- 握手開始（`handshake: 0→1`）の3秒後にCaptureを1回だけ自動送信
 - APIのHealth、最新センサー値、最新Capture値を取得
 - API URL、Device ID、Timeout、Throttleなどの設定を保存
 - シリアルログとAPIログをファイルへ保存
@@ -60,7 +61,7 @@ https://spresense-api.minidenden.com
 `Send Once`または`Auto Send`を実行すると、受信したセンサーデータがこの外部サービスへ送信されます。サービス運用者の許可なく負荷試験、連続送信、機密情報を含むデータの送信を行わないでください。ローカル開発ではAPI URLを`http://localhost:8000`など、自分が管理する互換サーバーへ変更してください。
 
 > [!WARNING]
-> `capture_flag: 1`を本番APIへ送信すると、Persona画像生成が起動します。`capture_flag: 1`のまま`Auto Send`を有効にしないでください。
+> `capture_flag: 1`を本番APIへ送信すると、Persona画像生成が起動します。`Capture after 3s`を有効にすると、握手開始ごとに画像生成が起動します。意図した送信先であることを確認してから有効にしてください。
 
 ## クイックスタート
 
@@ -157,11 +158,23 @@ Debuggerは実機フィールドをAPIフィールドへ正規化し、`timestam
 %APPDATA%\MiNiDenden\SpresenseDebugger\settings.json
 ```
 
-保存対象には、前回のCOM Port、Baud Rate、API URL、Device ID、Timeout、Throttle、Auto Sendが含まれます。パスワードやAPIキーを保存する仕組みはありません。
+保存対象には、前回のCOM Port、Baud Rate、API URL、Device ID、Timeout、Throttle、Auto Send、Capture after 3sが含まれます。パスワードやAPIキーを保存する仕組みはありません。
 
 画面下部の`Save Log`から、シリアルログとAPIログをテキストファイルへ保存できます。ログにはセンサー値、送信先URL、APIレスポンスが含まれるため、公開Issueへ添付する前に機密情報を削除してください。
 
 ## Captureの確認
+
+### 握手開始から3秒後に自動送信する
+
+1. API URLと`Test Health`の結果を確認します。
+2. `Capture after 3s`をオンにします。
+3. Debuggerが`handshake: 0`を受信した後、`handshake: 1`を受信する状態にします。
+4. API Logへ予約メッセージが表示され、3秒後に`capture_flag: 1`を含むPOSTが1回だけ送信されることを確認します。
+5. `Fetch Capture`で送信値を確認します。
+
+初回受信が`handshake: 1`の場合は発火しません。必ず受信中に観測した`0→1`だけを対象にします。送信時にはその時点の最新センサー値を使い、`capture_flag`だけを一時的に`1`へ上書きします。その後の通常送信へ`1`は残りません。待機中に設定をオフにするか、切断・通信エラー・アプリ終了が発生すると予約をキャンセルします。設定の初期値はオフです。
+
+### `capture_flag`を手動送信する
 
 1. `Auto Send`をオフにします。
 2. `capture_flag: 1`のデータを1件受信します。
@@ -179,6 +192,7 @@ Debuggerは実機フィールドをAPIフィールドへ正規化し、`timestam
 - **Parse Errorsが増える:** Raw Serial Logを確認し、1行に1つのJSONオブジェクトが送られているか確認します。
 - **APIがNetwork Error／Timeout:** Base URL、ネットワーク、`/health`、Timeout設定を確認します。
 - **Debuggerには値が出るがAPIへ届かない:** シリアル受信とAPI送信は別操作です。`Send Once`または`Auto Send`を実行し、API Logを確認します。
+- **Capture after 3sが発火しない:** 機能をオンにしたうえで、Debuggerが`handshake: 0`を受信してから`handshake: 1`へ変化したことをRaw Serial Logで確認します。
 
 不具合は[GitHub Issues](https://github.com/adwhing/spresense-debugger/issues)へ、再現手順・OS・アプリのバージョンを添えて報告してください。センサーデータやAPIレスポンスに個人情報・機密情報が含まれないよう注意してください。
 

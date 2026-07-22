@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -17,8 +18,10 @@ namespace SpresenseDebugger
         private readonly SerialService   _serial   = new();
         private readonly ApiService      _api      = new();
         private readonly SettingsService _settings = new();
+        private readonly HandshakeTransitionDetector _handshakeTransition = new();
 
         private SensorData? _lastData;
+        private CancellationTokenSource? _pendingCaptureCts;
         private DateTime    _lastRxTime      = DateTime.MinValue;
         private DateTime    _lastApiSendTime = DateTime.MinValue;
         private int _lineCount   = 0;
@@ -34,6 +37,7 @@ namespace SpresenseDebugger
 
         private static readonly JsonSerializerOptions _jsonPretty =
             new() { WriteIndented = true };
+        private static readonly TimeSpan CaptureDelay = TimeSpan.FromSeconds(3);
 
         // ─────────────────────────────────────────────────────────────
         // Initialisation
@@ -54,7 +58,13 @@ namespace SpresenseDebugger
             _statusTimer.Tick    += StatusTimer_Tick;
             _statusTimer.Start();
 
-            Closing += (_, _) => { SaveSettings(); _serial.Disconnect(); _statusTimer.Stop(); };
+            Closing += (_, _) =>
+            {
+                CancelPendingCapture();
+                SaveSettings();
+                _serial.Disconnect();
+                _statusTimer.Stop();
+            };
 
             CmbApiUrl.SelectionChanged += (_, _) => UpdateEndpointPreview();
             CmbApiUrl.AddHandler(System.Windows.Controls.TextBox.TextChangedEvent,
@@ -79,6 +89,7 @@ namespace SpresenseDebugger
             TxtTimeout.Text    = _cfg.RequestTimeoutSeconds.ToString();
             TxtThrottle.Text   = _cfg.SendThrottleMs.ToString();
             ChkAutoSend.IsChecked = _cfg.AutoSend;
+            ChkCaptureAfterHandshake.IsChecked = _cfg.CaptureAfterHandshake;
         }
 
         private void SaveSettings()
@@ -86,6 +97,7 @@ namespace SpresenseDebugger
             _cfg.ApiBaseUrl            = CmbApiUrl.Text.Trim();
             _cfg.DeviceId              = TxtDeviceId.Text.Trim();
             _cfg.AutoSend              = ChkAutoSend.IsChecked == true;
+            _cfg.CaptureAfterHandshake = ChkCaptureAfterHandshake.IsChecked == true;
             if (int.TryParse(TxtTimeout.Text, out var t))  _cfg.RequestTimeoutSeconds = t;
             if (int.TryParse(TxtThrottle.Text, out var th)) _cfg.SendThrottleMs = th;
             if (CmbBaudRate.SelectedItem is int baud)       _cfg.BaudRate = baud;
@@ -134,6 +146,9 @@ namespace SpresenseDebugger
                 CmbBaudRate.IsEnabled   = false;
 
                 _lastRxTime  = DateTime.MinValue;
+                _lastData    = null;
+                _handshakeTransition.Reset();
+                CancelPendingCapture();
                 _lineCount   = 0;
                 _parsedCount = 0;
                 _errorCount  = 0;
@@ -152,6 +167,8 @@ namespace SpresenseDebugger
 
         private void BtnDisconnect_Click(object sender, RoutedEventArgs e)
         {
+            CancelPendingCapture("serial disconnected");
+            _handshakeTransition.Reset();
             _serial.Disconnect();
             RestoreConnectionControls();
             SetConnectionStatus("Disconnected", Color.FromRgb(0xaa, 0xaa, 0xaa));
@@ -193,6 +210,12 @@ namespace SpresenseDebugger
                     UpdateLiveValues(data);
                     UpdatePayloadPreview(data);
 
+                    if (_handshakeTransition.Observe(data.HandshakeActive) &&
+                        ChkCaptureAfterHandshake.IsChecked == true)
+                    {
+                        ScheduleCaptureAfterHandshake();
+                    }
+
                     if (ChkAutoSend.IsChecked == true)
                     {
                         var throttle = int.TryParse(TxtThrottle.Text, out var ms) ? ms : 1000;
@@ -216,6 +239,8 @@ namespace SpresenseDebugger
                 SetConnectionStatus("Error", Colors.OrangeRed);
                 TxtLastError.Text = error;
                 AppendSerialLog($"[{Ts()}] ERROR: {error}");
+                CancelPendingCapture("serial error");
+                _handshakeTransition.Reset();
                 RestoreConnectionControls();
             });
         }
@@ -258,7 +283,7 @@ namespace SpresenseDebugger
         // API operations
         // ─────────────────────────────────────────────────────────────
 
-        private Dictionary<string, object?> BuildPayload(SensorData d)
+        private Dictionary<string, object?> BuildPayload(SensorData d, int? captureFlagOverride = null)
         {
             return new Dictionary<string, object?>
             {
@@ -272,17 +297,17 @@ namespace SpresenseDebugger
                 ["temperature"]      = d.Temperature,
                 ["duration_s"]       = d.DurationSeconds,
                 ["handshake_active"] = d.HandshakeActive,
-                ["capture_flag"]     = d.CaptureFlag,
+                ["capture_flag"]     = captureFlagOverride ?? d.CaptureFlag,
             };
         }
 
-        private async Task SendToApiAsync(SensorData data)
+        private async Task SendToApiAsync(SensorData data, int? captureFlagOverride = null)
         {
             _lastApiSendTime = DateTime.Now;
 
             var baseUrl  = CmbApiUrl.Text.TrimEnd('/');
             var timeout  = int.TryParse(TxtTimeout.Text, out var t) ? t : 5;
-            var payload  = BuildPayload(data);
+            var payload  = BuildPayload(data, captureFlagOverride);
             var sendUrl  = $"{baseUrl}/api/sensor";
 
             AppendApiLog($"[{Ts()}] POST {sendUrl}");
@@ -355,6 +380,66 @@ namespace SpresenseDebugger
         }
 
         private void ChkAutoSend_Changed(object sender, RoutedEventArgs e) { /* handled inline */ }
+
+        private void ChkCaptureAfterHandshake_Changed(object sender, RoutedEventArgs e)
+        {
+            if (ChkCaptureAfterHandshake.IsChecked != true)
+                CancelPendingCapture("automatic capture disabled");
+        }
+
+        private void ScheduleCaptureAfterHandshake()
+        {
+            if (_pendingCaptureCts != null)
+            {
+                AppendApiLog($"[{Ts()}] AUTO CAPTURE ignored: a capture is already scheduled");
+                return;
+            }
+
+            var cts = new CancellationTokenSource();
+            _pendingCaptureCts = cts;
+            AppendApiLog($"[{Ts()}] AUTO CAPTURE scheduled in {CaptureDelay.TotalSeconds:0}s (handshake 0 -> 1)");
+            _ = SendScheduledCaptureAsync(cts);
+        }
+
+        private async Task SendScheduledCaptureAsync(CancellationTokenSource cts)
+        {
+            try
+            {
+                await Task.Delay(CaptureDelay, cts.Token);
+                if (cts.IsCancellationRequested || ChkCaptureAfterHandshake.IsChecked != true) return;
+
+                var data = _lastData;
+                if (data == null)
+                {
+                    AppendApiLog($"[{Ts()}] AUTO CAPTURE skipped: no sensor data available");
+                    return;
+                }
+
+                AppendApiLog($"[{Ts()}] AUTO CAPTURE triggered: capture_flag=1");
+                await SendToApiAsync(data, captureFlagOverride: 1);
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancellation is expected when the option is turned off or serial is disconnected.
+            }
+            finally
+            {
+                if (ReferenceEquals(_pendingCaptureCts, cts))
+                    _pendingCaptureCts = null;
+                cts.Dispose();
+            }
+        }
+
+        private void CancelPendingCapture(string? reason = null)
+        {
+            var cts = _pendingCaptureCts;
+            if (cts == null) return;
+
+            _pendingCaptureCts = null;
+            cts.Cancel();
+            if (!string.IsNullOrWhiteSpace(reason))
+                AppendApiLog($"[{Ts()}] AUTO CAPTURE cancelled: {reason}");
+        }
 
         // ─────────────────────────────────────────────────────────────
         // Status timer

@@ -125,6 +125,11 @@
                         <CheckBox x:Name="ChkAutoSend" Content="Auto Send"
                                   VerticalAlignment="Center" Margin="0,0,12,0"
                                   Checked="ChkAutoSend_Changed" Unchecked="ChkAutoSend_Changed"/>
+                        <CheckBox x:Name="ChkCaptureAfterHandshake" Content="Capture after 3s"
+                                  VerticalAlignment="Center" Margin="0,0,12,0"
+                                  ToolTip="handshakeが0から1になった3秒後、capture_flag=1を1回だけAPI送信"
+                                  Checked="ChkCaptureAfterHandshake_Changed"
+                                  Unchecked="ChkCaptureAfterHandshake_Changed"/>
                         <Button x:Name="BtnTestHealth" Content="Test Health"
                                 Click="BtnTestHealth_Click" Padding="8,3" Margin="0,0,4,0"/>
                         <Button x:Name="BtnSendOnce" Content="Send Once"
