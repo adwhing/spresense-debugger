@@ -134,23 +134,20 @@ ComboBoxは編集可能なため、同じエンドポイント仕様を持つ任
 1行を1レコードとするUTF-8のJSON Lines形式です。
 
 ```json
-{"timestamp":"2026-07-17T14:30:00.123Z","device_id":"glove_01","pressure":0.72,"gsr":0.41,"pulse_bpm":78,"pulse_valid":true,"accel":0.35,"temperature":34.8,"handshake_active":true,"capture_flag":0}
+{"handshake":1,"duration_s":0.4,"fsr":0.66,"gsr":1.00,"bpm":63,"acc":0.038,"temp":33.8}
 ```
 
-| フィールド | 型 | 必須 | 内容 |
+| 実機フィールド | APIフィールド | 型 | 内容 |
 | --- | --- | --- | --- |
-| `timestamp` | string | No | UTCのISO 8601時刻。省略時はPC側で補完 |
-| `device_id` | string | No | デバイスID。省略時は画面のDevice IDを使用 |
-| `pressure` | number | No | 圧力値 |
-| `gsr` | number | No | 皮膚電気反応 |
-| `pulse_bpm` | number | No | 脈拍（bpm） |
-| `pulse_valid` | boolean | No | 脈拍値が有効か |
-| `accel` | number | No | 加速度・動き量 |
-| `temperature` | number | No | 温度（°C） |
-| `handshake_active` | boolean | No | 握手状態 |
-| `capture_flag` | integer | No | キャプチャ要求。通常は`0` |
+| `handshake` | `handshake_active` | integer | 握手状態。`0`／`1`をbooleanへ変換 |
+| `duration_s` | `duration_s` | number | 現在の握手継続時間（秒） |
+| `fsr` | `pressure` | number | FSR圧力値 |
+| `gsr` | `gsr` | number | 皮膚電気反応 |
+| `bpm` | `pulse_bpm` | number/null | 脈拍。`null`なら`pulse_valid: false` |
+| `acc` | `accel` | number | 加速度・動き量 |
+| `temp` | `temperature` | number | 温度（°C） |
 
-認識できたフィールドをAPIペイロードへ転送します。欠けているセンサー値は`null`になります。`pulse_valid`と`handshake_active`はJSON booleanに加えて、`0`／`1`および文字列の`"false"`／`"true"`も解釈します。
+Debuggerは実機フィールドをAPIフィールドへ正規化し、`timestamp`と`device_id`をPC側の値で補完します。旧形式の`pressure`、`pulse_bpm`、`accel`、`temperature`、`handshake_active`、`pulse_valid`も後方互換として受け付けます。実機JSONLには`capture_flag`がないため、通常受信だけでPersona画像生成が起動することはありません。
 
 ## 設定とログ
 

@@ -413,7 +413,7 @@ API 送信と結果を表示する。
 1 行 1 レコード:
 
 ```json
-{"timestamp":"2026-07-17T14:30:00.123Z","device_id":"glove_01","pressure":0.72,"gsr":0.41,"pulse_bpm":78,"pulse_valid":true,"accel":0.35,"temperature":34.8,"handshake_active":true,"capture_flag":0}
+{"handshake":0,"duration_s":0.0,"fsr":0.00,"gsr":1.00,"bpm":70,"acc":0.052,"temp":33.8}
 ```
 
 改行:
@@ -425,12 +425,12 @@ API 送信と結果を表示する。
 受信例:
 
 ```text
-{"timestamp":"2026-07-17T14:30:00.123Z","device_id":"glove_01","pressure":0.72,"gsr":0.41,"pulse_bpm":78,"pulse_valid":true,"accel":0.35,"temperature":34.8,"handshake_active":true,"capture_flag":0}
-{"timestamp":"2026-07-17T14:30:00.223Z","device_id":"glove_01","pressure":0.75,"gsr":0.43,"pulse_bpm":79,"pulse_valid":true,"accel":0.40,"temperature":34.9,"handshake_active":true,"capture_flag":0}
-{"timestamp":"2026-07-17T14:30:01.523Z","device_id":"glove_01","pressure":0.81,"gsr":0.52,"pulse_bpm":82,"pulse_valid":true,"accel":0.63,"temperature":35.1,"handshake_active":true,"capture_flag":1}
+{"handshake":0,"duration_s":0.0,"fsr":0.00,"gsr":1.00,"bpm":70,"acc":0.052,"temp":33.8}
+{"handshake":1,"duration_s":0.2,"fsr":0.61,"gsr":1.00,"bpm":63,"acc":0.038,"temp":33.8}
+{"handshake":1,"duration_s":0.4,"fsr":0.66,"gsr":1.00,"bpm":null,"acc":0.115,"temp":34.6}
 ```
 
-Spresense 側の `device_id` と `timestamp` は、未指定の場合に Windows アプリ側で補完する。
+Spresense 側には `device_id` と `timestamp` がないため、Windows アプリ側で補完する。旧APIフィールド名のJSONLも後方互換として受信する。
 
 ```json
 {
@@ -442,8 +442,9 @@ Spresense 側の `device_id` と `timestamp` は、未指定の場合に Windows
   "pulse_valid": true,
   "accel": 0.35,
   "temperature": 34.8,
+  "duration_s": 0.4,
   "handshake_active": true,
-  "capture_flag": 0
+  "capture_flag": null
 }
 ```
 
@@ -473,14 +474,15 @@ CSV 対応は初期版では任意。基本は JSON Lines に統一する。
 | --- | --- | --- |
 | `timestamp` | 受信値または PC 現在時刻 | 受信値がなければミリ秒付き UTC ISO 8601 を付与。 |
 | `device_id` | 受信値または画面設定 | 受信値があれば優先。なければ画面の Device ID。 |
-| `pressure` | 受信値 | number に変換できない場合は null。 |
+| `pressure` | `fsr`（旧形式では`pressure`） | number に変換できない場合は null。 |
 | `gsr` | 受信値 | number に変換できない場合は null。 |
-| `pulse_bpm` | 受信値 | number に変換できない場合は null。 |
-| `pulse_valid` | 受信値 | boolean に変換。`true/false`, `1/0` を許容。 |
-| `accel` | 受信値 | number に変換できない場合は null。 |
-| `temperature` | 受信値 | number に変換できない場合は null。 |
-| `handshake_active` | 受信値 | boolean に変換。`true/false`, `1/0` を許容。 |
-| `capture_flag` | 受信値 | integer に変換できない場合は null。 |
+| `pulse_bpm` | `bpm`（旧形式では`pulse_bpm`） | numberまたはnull。 |
+| `pulse_valid` | `bpm` | `bpm`がnumberならtrue、nullならfalse。旧形式の明示値も許容。 |
+| `accel` | `acc`（旧形式では`accel`） | number に変換できない場合は null。 |
+| `temperature` | `temp`（旧形式では`temperature`） | number に変換できない場合は null。 |
+| `duration_s` | `duration_s` | 握手継続時間（秒）。 |
+| `handshake_active` | `handshake`（旧形式では`handshake_active`） | `0/1`をbooleanへ変換。 |
+| `capture_flag` | 実機入力なし | null。デバッグ拡張が明示された場合のみ整数値を転送。 |
 
 変換後の例:
 
@@ -494,8 +496,9 @@ CSV 対応は初期版では任意。基本は JSON Lines に統一する。
   "pulse_valid": true,
   "accel": 0.35,
   "temperature": 34.8,
+  "duration_s": 0.4,
   "handshake_active": true,
-  "capture_flag": 0
+  "capture_flag": null
 }
 ```
 
@@ -716,7 +719,7 @@ Encoding: UTF-8
 
 | Topic | Current Assumption |
 | --- | --- |
-| Spresense の実センサー項目 | `pressure`, `gsr`, `pulse_bpm`, `pulse_valid`, `accel`, `temperature`, `handshake_active`, `capture_flag` |
+| Spresense の実センサー項目 | `handshake`, `duration_s`, `fsr`, `gsr`, `bpm`, `acc`, `temp` |
 | Spresense からの通信方式 | USB serial |
 | シリアル形式 | JSON Lines |
 | 送信周期 | 1 Hz |

@@ -231,6 +231,7 @@ namespace SpresenseDebugger
             TxtPulseBpm.Text    = d.PulseBpm?.ToString("0") ?? "-";
             TxtAccel.Text       = d.Accel?.ToString("F2") ?? "-";
             TxtTemperature.Text = d.Temperature?.ToString("F1") ?? "-";
+            TxtDurationSeconds.Text = d.DurationSeconds?.ToString("F1") ?? "-";
             TxtCaptureFlag.Text = d.CaptureFlag?.ToString() ?? "-";
             TxtDeviceIdValue.Text = !string.IsNullOrWhiteSpace(d.DeviceId)
                 ? d.DeviceId
@@ -269,6 +270,7 @@ namespace SpresenseDebugger
                 ["pulse_valid"]      = d.PulseValid,
                 ["accel"]            = d.Accel,
                 ["temperature"]      = d.Temperature,
+                ["duration_s"]       = d.DurationSeconds,
                 ["handshake_active"] = d.HandshakeActive,
                 ["capture_flag"]     = d.CaptureFlag,
             };

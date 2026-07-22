@@ -201,6 +201,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -244,7 +245,7 @@
                                Foreground="#2ecc71" HorizontalAlignment="Center"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="1" Grid.Column="0" HorizontalAlignment="Center">
+                <StackPanel Grid.Row="0" Grid.Column="5" HorizontalAlignment="Center" Margin="0,0,0,6">
                     <TextBlock Text="Temperature" FontWeight="Bold" FontSize="11"
                                HorizontalAlignment="Center"/>
                     <TextBlock x:Name="TxtTemperature" Text="-" FontSize="24" FontWeight="Bold"
@@ -253,11 +254,20 @@
                                HorizontalAlignment="Center"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center">
+                <StackPanel Grid.Row="1" Grid.Column="0" HorizontalAlignment="Center">
                     <TextBlock Text="Handshake" FontWeight="Bold" FontSize="11"
                                HorizontalAlignment="Center"/>
                     <TextBlock x:Name="TxtHandshakeActive" Text="-" FontSize="24" FontWeight="Bold"
                                Foreground="#888" HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center">
+                    <TextBlock Text="Duration" FontWeight="Bold" FontSize="11"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="TxtDurationSeconds" Text="-" FontSize="24" FontWeight="Bold"
+                               Foreground="#16a085" HorizontalAlignment="Center"/>
+                    <TextBlock Text="s" FontSize="10" Foreground="#888"
+                               HorizontalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Grid.Column="2" HorizontalAlignment="Center">
